@@ -30,9 +30,9 @@ class FileRepository
             ':path'      => $file['path'],
             ':name'      => $file['name'],
             ':extension' => $file['extension'] ?? '',
-            ':size'      => $file['size'],
+            ':size'      => (int) ($file['size'] ?? 0),
             ':file_hash' => $file['file_hash'] ?? null,
-            ':mtime_ms'  => $file['mtime_ms'],
+            ':mtime_ms'  => (int) ($file['mtime_ms'] ?? $file['mtimeMs'] ?? 0),
             ':tags'      => json_encode($file['tags'] ?? []),
         ]);
     }

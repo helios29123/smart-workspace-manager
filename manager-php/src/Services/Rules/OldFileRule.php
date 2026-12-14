@@ -10,7 +10,8 @@ class OldFileRule implements TagRuleInterface
 
     public function evaluate(array $file): ?string
     {
-        $mtimeSeconds = (int) (($file['mtime_ms'] ?? 0) / 1000);
+        $mtimeMs = $file['mtime_ms'] ?? $file['mtimeMs'] ?? 0;
+        $mtimeSeconds = (int) ($mtimeMs / 1000);
         $cutoff = time() - ($this->daysOld * 86400);
 
         return ($mtimeSeconds > 0 && $mtimeSeconds < $cutoff) ? 'old' : null;

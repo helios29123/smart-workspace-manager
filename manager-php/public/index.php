@@ -7,6 +7,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use App\Core\Database;
 use App\Core\Router;
 use App\Repositories\FileRepository;
+use App\Services\EngineBridgeService;
 use App\Services\RuleEngine;
 use App\Services\Rules\HeavyFileRule;
 use App\Services\Rules\OldFileRule;
@@ -14,26 +15,29 @@ use App\Services\Rules\OldFileRule;
 $router = new Router();
 $repo = new FileRepository(Database::getConnection());
 $ruleEngine = new RuleEngine([
-    new HeavyFileRule(1024), // Test ngưỡng 1KB để dễ thấy nhãn 'heavy'
-    new OldFileRule(30),
+    new HeavyFileRule(1024 * 1024), // 1MB
+    new OldFileRule(90),           // 90 ngày
 ]);
+$bridge = new EngineBridgeService($repo, $ruleEngine);
 
 $router->get('/api/health', fn() => ['status' => 'ok', 'php' => PHP_VERSION]);
 
-$router->get('/api/test-seed', function () use ($repo, $ruleEngine) {
-    $sampleFile = [
-        'path'      => '/demo/archive_2024.zip',
-        'name'      => 'archive_2024.zip',
-        'extension' => '.zip',
-        'size'      => 204800,
-        'file_hash' => 'abc123hashdemo',
-        'mtime_ms'  => (time() - 100 * 86400) * 1000, // 100 ngày trước
+// Kích hoạt quét toàn bộ thư mục dự án thông qua Node.js Worker Thread
+$router->get('/api/scan', function () use ($bridge) {
+    $projectRoot = dirname(__DIR__, 2);
+    return $bridge->triggerScan($projectRoot);
+});
+
+// Xuất báo cáo thống kê từ SQLite
+$router->get('/api/report', function () use ($repo) {
+    $allFiles = $repo->findAll();
+    $duplicates = $repo->findDuplicates();
+
+    return [
+        'total_indexed_files' => count($allFiles),
+        'duplicate_groups' => $duplicates,
+        'top_largest_files' => array_slice($allFiles, 0, 5),
     ];
-
-    $sampleFile['tags'] = $ruleEngine->applyRules($sampleFile);
-    $repo->upsert($sampleFile);
-
-    return ['message' => 'Seeded & tagged successfully', 'files' => $repo->findAll()];
 });
 
 $router->resolve($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI']);

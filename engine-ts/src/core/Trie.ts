@@ -19,17 +19,18 @@ export class FileTrie {
             }
             current = nextNode;
         }
+        current.files.push(file);
     }
 
-    public searchByPrefix(prefix: string, limit = 20) {
+    public searchByPrefix(prefix: string, limit = 20): FileNode[] {
         if (!prefix) {
             return [];
         }
 
         let current: TrieNode = this.root;
-        const normoalizedPrefix = prefix.toLowerCase();
+        const normalizedPrefix = prefix.toLowerCase();
 
-        for (const char of normoalizedPrefix) {
+        for (const char of normalizedPrefix) {
             const nextNode = current.children.get(char);
             if (!nextNode) {
                 return [];
